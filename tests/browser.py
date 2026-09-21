@@ -14,6 +14,10 @@ with sync_playwright() as p:
     page.goto(os.environ.get('APP_URL', 'http://localhost:5173'))
     page.wait_for_load_state('networkidle')
     expect(page.get_by_role('heading', name='Market equilibrium')).to_be_visible()
+    expect(page.get_by_role('button', name='Exam diagram', exact=True)).to_have_attribute('aria-pressed', 'true')
+    assert page.locator('.axis-tick').count() == 0
+    assert '$' not in page.locator('main').inner_text()
+    page.get_by_role('button', name='Numerical model', exact=True).click()
 
     def metric(label):
         return page.locator('.metric-card').filter(has=page.locator('.metric-label', has_text=label)).locator('strong')
@@ -70,8 +74,8 @@ with sync_playwright() as p:
     expect(metric('Buyer price')).to_have_text('$60.00')
     expect(metric('Seller price')).to_have_text('$84.00')
     expect(metric('Deadweight loss')).to_have_text('$100.00')
-    expect(page.get_by_text('Consumer subsidy benefit', exact=True)).to_be_visible()
-    expect(page.get_by_text('Producer subsidy benefit', exact=True)).to_be_visible()
+    expect(page.get_by_text('Consumer subsidy share', exact=True)).to_be_visible()
+    expect(page.get_by_text('Producer subsidy share', exact=True)).to_be_visible()
     page.get_by_role('button', name='Surplus areas', exact=True).click()
     assert page.locator('.cs-area, .ps-area, .dwl-area').count() == 0
     page.get_by_role('button', name='Toggle chart grid').click()
@@ -104,6 +108,56 @@ with sync_playwright() as p:
     page.screenshot(path=str(RESULTS / 'dark.png'), full_page=True)
     page.set_viewport_size({'width': 390, 'height': 844})
     page.screenshot(path=str(RESULTS / 'dark-mobile.png'), full_page=True)
+    page.get_by_role('button', name='Reset market', exact=True).click()
+    # Remove active and inactive curves; preserve remaining edits and stable IDs.
+    for kind, prefix in [('demand','d'),('supply','s')]:
+        symbol=prefix.upper()
+        expect(page.get_by_role('button',name=f'Remove {kind} curve {symbol}1',exact=True)).to_be_disabled()
+        page.get_by_role('button',name=f'Add {kind} curve').click()
+        page.locator(f'#{prefix}Shift').fill('13')
+        page.get_by_role('button',name=f'Add {kind} curve').click()
+        page.get_by_role('button',name=f'Remove {kind} curve {symbol}2',exact=True).click()
+        expect(page.locator(f'[data-{kind}="3"]')).to_have_attribute('aria-pressed','true')
+        page.get_by_role('button',name=f'Add {kind} curve').click()
+        assert page.locator(f'[data-{kind}="4"]').count()==1
+        page.get_by_role('button',name=f'Remove {kind} curve {symbol}4',exact=True).click()
+        page.get_by_role('button',name=f'Remove {kind} curve {symbol}3',exact=True).click()
+        expect(page.locator(f'[data-{kind}="1"]')).to_have_attribute('aria-pressed','true')
+        assert page.locator(f'.curve.{kind}').count()==1
+    page.get_by_role('button', name='Exam diagram', exact=True).click()
+    page.get_by_role('button', name='Subsidy', exact=True).click()
+    page.locator('#policyAmount').fill('24')
+    assert '$' not in page.locator('main').inner_text()
+    assert page.locator('.hatched-cs').count()==1
+    assert page.locator('.hatched-ps').count()==1
+    assert 'cs-hatch' in page.locator('.hatched-cs').evaluate('(el)=>getComputedStyle(el).fill')
+    assert 'ps-hatch' in page.locator('.hatched-ps').evaluate('(el)=>getComputedStyle(el).fill')
+    assert page.locator('.policy-supply-curve').count()==1
+    for view, selector in [('cs','.cs-area'),('ps','.ps-area'),('tss','.tss-area'),('government','.buyer-incidence-area'),('dwl','.dwl-area')]:
+        page.locator('#areaView').select_option(view)
+        assert page.locator(selector).count()==1
+        assert '$' not in page.locator('main').inner_text()
+        if view=='tss': assert page.locator('.negative-tss-area').count()==1
+    page.locator('#areaView').select_option('tss')
+    page.emulate_media(color_scheme='light')
+    page.set_viewport_size({'width':1440,'height':1000})
+    page.screenshot(path=str(RESULTS / 'exam-tss.png'),full_page=True)
+    page.locator('#areaView').select_option('components')
+    page.screenshot(path=str(RESULTS / 'exam-subsidy.png'),full_page=True)
+    page.set_viewport_size({'width':390,'height':844})
+    page.screenshot(path=str(RESULTS / 'exam-mobile.png'),full_page=True)
+    for width in [1440,1024,768,390,320]:
+        page.set_viewport_size({'width':width,'height':900})
+        assert page.evaluate('document.documentElement.scrollWidth <= window.innerWidth'), f'Exam overflow at {width}'
+    page.get_by_role('button',name='Numerical model',exact=True).click()
+    expect(page.locator('#policyAmount')).to_have_value('24')
+    # Deleting an edited active curve must preserve unrelated curve edits/policy.
+    page.get_by_role('button',name='Add demand curve').click()
+    page.locator('#dShift').fill('11')
+    page.get_by_role('button',name='Add demand curve').click()
+    page.get_by_role('button',name='Remove demand curve D6',exact=True).click()
+    expect(page.locator('#dShift')).to_have_value('11')
+    expect(page.locator('#policyAmount')).to_have_value('24')
     assert not errors, errors
     print('PASS: drag, keyboard, reset, curve scenarios, taxes, subsidies, overlays, edge cases, five viewport widths; no runtime errors.')
     browser.close()

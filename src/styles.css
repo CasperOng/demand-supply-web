@@ -24,10 +24,10 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; min-width: 320px; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { color: inherit; cursor: pointer; }
 button, a, summary { -webkit-tap-highlight-color: transparent; }
-button:focus-visible, input:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
+button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible, summary:focus-visible { outline: 2px solid var(--focus); outline-offset: 4px; }
 button { transition: background-color 120ms ease, border-color 120ms ease; }
 button:active { transform: translateY(1px); }
 h1, h2, h3, p { margin: 0; }
@@ -61,6 +61,39 @@ h3 { font-size: 14px; font-weight: 650; }
 .curve-pill, .add-curve { border-radius: 5px; background: transparent; border: 1px solid transparent; min-height: 31px; padding: 3px 8px; font-size: 12px; }
 .curve-pill { display: inline-flex; align-items: baseline; gap: 8px; border-color: var(--line); }
 .curve-pill small { font-size: 10px; color: var(--muted); }
+.curve-choice { display: inline-flex; align-items: stretch; }
+.curve-choice .curve-pill { border-radius: 5px 0 0 5px; }
+.remove-curve { background: var(--surface); border: 1px solid var(--line); border-left: 0; border-radius: 0 5px 5px 0; color: var(--muted); min-width: 28px; font-size: 17px; }
+.remove-curve:hover:not(:disabled) { color: var(--supply); background: var(--supply-wash); }
+.remove-curve:disabled { opacity: .3; cursor: not-allowed; }
+.mode-picker { display: inline-flex; margin-top: 18px; border: 1px solid var(--line); border-radius: 5px; overflow: hidden; }
+.mode-picker button { border: 0; background: var(--surface); padding: 8px 13px; color: var(--muted); font-size: 13px; }
+.mode-picker button[aria-pressed="true"] { background: var(--selected); color: var(--text); font-weight: 600; }
+.page-heading .mode-help { font-size: 12px; }
+.area-picker { display: flex; gap: 10px; align-items: center; margin-top: 14px; font-size: 12px; }
+.area-picker select { min-width: 0; max-width: 100%; padding: 7px; border: 1px solid var(--line); border-radius: 5px; color: var(--text); background: var(--surface); }
+.area-explanation { margin-top: 14px; font-size: 12px; line-height: 1.7; color: var(--muted); }
+.welfare-formula { font-size: 11px; color: var(--muted); margin: 6px 0 12px; }
+.exam-mode .metric-card strong, .exam-mode .surplus-stat strong { font-size: 14px; }
+.exam-mode .policy-stat { grid-template-columns: 1fr; }
+.exam-mode .policy-stat strong { font-size: 14px; margin-top: 3px; }
+.exam-mode .curve-pill small { display: none; }
+.exam-mode .range-ends { font-size: 10px; }
+.policy-supply-curve { fill: none; stroke: var(--supply); stroke-width: 2; stroke-dasharray: 9 4; }
+.transfer-area, .transfer-square { fill: var(--selected); background: var(--selected); }
+.buyer-incidence-area { fill: var(--demand-wash); }
+.seller-incidence-area { fill: var(--supply-wash); }
+.tss-area { fill: var(--demand-wash); stroke: var(--demand); stroke-width: .7; }
+.tss-square { background: var(--demand-wash); border-color: var(--demand); }
+.negative-tss-area { fill: var(--loss-wash); }
+.area-label { fill: var(--text); font-size: 15px; font-weight: 600; paint-order: stroke; stroke: var(--surface); stroke-width: 3px; }
+.symbol-tick { fill: var(--text); font-size: 16px; }
+.cs-hatch-line { stroke: var(--demand); stroke-width: 1; opacity: .55; }
+.ps-hatch-line { stroke: var(--supply); stroke-width: 1; opacity: .55; }
+.cs-area.hatched-cs { fill: url(#cs-hatch); }
+.ps-area.hatched-ps { fill: url(#ps-hatch); }
+.reference-guide { stroke: var(--muted); stroke-opacity: .6; stroke-width: .8; stroke-dasharray: 2 6; }
+.method-content a { color: var(--demand); }
 .curve-pill.selected { background: var(--curve-wash); border-color: var(--curve-color); color: var(--curve-color); }
 .curve-pill:hover, .add-curve:hover { background: var(--selected); }
 .add-curve { color: var(--muted); }
@@ -198,6 +231,9 @@ h3 { font-size: 14px; font-weight: 650; }
   .curve-label { font-size: 24px; }
   .eq-label, .base-label { font-size: 21px; }
   .policy-label { font-size: 19px; }
+  .symbol-tick { font-size: 20px; }
+  .area-label { font-size: 22px; }
+  .remove-curve { min-width: 30px; min-height: 36px; }
   .chart-legend { font-size: 10px; gap: 6px 13px; margin: 11px 0 17px; }
   .change-sentence { font-size: 13px; min-height: auto; }
   .diagram-notes { margin-top: 14px; gap: 10px 18px; font-size: 11px; }
