@@ -2,6 +2,8 @@
 
 Interactive demand and supply simulator built with Vite, JavaScript, and SVG.
 
+Live app: https://demand-supply-web.vercel.app
+
 ## Run locally
 
 Requires Node.js 22.12+ (or 20.19+).
