@@ -12,9 +12,12 @@ const state = {
   showGrid: true,
   examMode: true,
   areaView: 'components',
+  changeView: 'none',
+  showSidePanel: false,
   nextDemandId: 2,
   nextSupplyId: 2,
   baseline: calculateMarket(initialDemand, initialSupply),
+  highlightedPoint: null,
 };
 
 const fmt = (value, digits = 0) => {
@@ -113,7 +116,7 @@ function renderChart(model) {
   });
   if (policyActive) {
     const labelQ = Math.min(maxQ*.72,(maxP*.84-model.sa-model.wedge)/model.sb);
-    curves.push(`<path d="${supplyPath(model.sa,model.sb,model.wedge)}" class="policy-supply-curve"/><text x="${x(labelQ)}" y="${y(Math.max(0,model.sa+model.sb*labelQ)+model.wedge)-12}" class="curve-label policy-label">S${model.supply.id} ${subsidised ? '− s' : '+ t'}</text>`);
+    curves.push(`<path d="${supplyPath(model.sa,model.sb,model.wedge)}" class="policy-supply-curve"/><text x="${x(labelQ)}" y="${y(Math.max(0,model.sa+model.sb*labelQ)+model.wedge)-12}" class="curve-label policy-label">S′ (S ${subsidised ? '− s' : '+ t'})</text>`);
   }
   // Combine only genuinely coincident markers. Policy efficiency uses the
   // current curves, whereas E₀ remains the original starting market.
@@ -125,10 +128,18 @@ function renderChart(model) {
   };
   if (policyActive) addMarker(model.qBase,model.pBase,'E*');
   if (model.q>0) addMarker(model.q,model.buyerPrice,'E₁',true);
-  const markerMarkup = markers.map(m => `<circle cx="${x(m.q)}" cy="${y(m.p)}" r="${m.current?6:4}" class="${m.current?'eq-dot':'base-dot'}"/><text x="${x(m.q)+(m.current?10:-12)}" y="${y(m.p)+(m.current && subsidised?23:-14)}" text-anchor="${m.current?'start':'end'}" class="eq-label">${m.names.join(' = ')}</text>`).join('');
+  const markerMarkup = markers.map(m => {
+    const label = m.names.join(' = ');
+    const coords = state.examMode ? '' : ` (${fmt(m.q, 0)}, ${money(m.p, 2)})`;
+    const isHighlighted = state.highlightedPoint && Math.abs(state.highlightedPoint.q - m.q) < 1e-7 && Math.abs(state.highlightedPoint.p - m.p) < 1e-7;
+    return `<g class="eq-marker ${isHighlighted?'highlighted':''}" data-q="${m.q}" data-p="${m.p}" style="cursor:pointer"><circle cx="${x(m.q)}" cy="${y(m.p)}" r="${m.current?6:4}" class="${m.current?'eq-dot':'base-dot'}"/><text x="${x(m.q)+(m.current?10:-12)}" y="${y(m.p)+(m.current && subsidised?23:-14)}" text-anchor="${m.current?'start':'end'}" class="eq-label">${label}${coords}</text></g>`;
+  }).join('');
   let guides = '';
   if(state.examMode) {
     for(const marker of markers.filter(m=>!m.current)) guides+=`<path d="M ${pad.left} ${y(marker.p)} H ${x(marker.q)} V ${bottom}" class="reference-guide" fill="none"/>`;
+  }
+  if (state.highlightedPoint) {
+    guides += `<line x1="${pad.left}" x2="${x(state.highlightedPoint.q)}" y1="${y(state.highlightedPoint.p)}" y2="${y(state.highlightedPoint.p)}" class="highlight-guide"/><line x1="${x(state.highlightedPoint.q)}" x2="${x(state.highlightedPoint.q)}" y1="${y(state.highlightedPoint.p)}" y2="${bottom}" class="highlight-guide"/>`;
   }
   const prices = [];
   const quantities = [];
@@ -163,7 +174,10 @@ function renderChart(model) {
   }
   let policyMark='';
   if (policyActive && model.q>0) {
-    policyMark=`<line x1="${x(model.q)+16}" x2="${x(model.q)+16}" y1="${y(model.buyerPrice)}" y2="${y(model.sellerPrice)}" class="policy-line"/><circle cx="${x(model.q)}" cy="${y(model.sellerPrice)}" r="4" class="seller-dot"/><text x="${x(model.q)+26}" y="${(y(model.buyerPrice)+y(model.sellerPrice))/2+5}" class="policy-label">${state.examMode ? (subsidised?'s':'t') : money(Math.abs(model.wedge))}</text>`;
+    const wedgeLabel = state.examMode ? (subsidised?'s':'t') : `${subsidised?'s':'t'} = ${money(Math.abs(model.wedge))}`;
+    const buyerLabel = state.examMode ? '' : `<text x="${x(model.q)-8}" y="${y(model.buyerPrice)-8}" text-anchor="end" class="price-label buyer-label">Pᵦ (buyers pay)</text>`;
+    const sellerLabel = state.examMode ? '' : `<text x="${x(model.q)-8}" y="${y(model.sellerPrice)+18}" text-anchor="end" class="price-label seller-label">Pₛ (sellers receive)</text>`;
+    policyMark=`<line x1="${x(model.q)+16}" x2="${x(model.q)+16}" y1="${y(model.buyerPrice)}" y2="${y(model.sellerPrice)}" class="policy-line"/><circle cx="${x(model.q)}" cy="${y(model.sellerPrice)}" r="4" class="seller-dot"/><text x="${x(model.q)+26}" y="${(y(model.buyerPrice)+y(model.sellerPrice))/2+5}" class="policy-label">${wedgeLabel}</text>${buyerLabel}${sellerLabel}`;
   }
   const accessible = state.examMode
     ? 'Demand and supply diagram with symbolic prices and quantities. E₀ is the starting market, E₁ the current outcome, and E* the efficient equilibrium of the selected curves.'
@@ -178,6 +192,29 @@ function renderChart(model) {
     <line x1="${pad.left}" x2="${pad.left}" y1="${pad.top}" y2="${bottom}" class="axis-line"/><line x1="${pad.left}" x2="${width-pad.right}" y1="${bottom}" y2="${bottom}" class="axis-line"/>
     <text x="${pad.left}" y="${pad.top-16}" class="axis-title">${state.examMode?'Price':'Price ($)'}</text><text x="${width-pad.right}" y="${height-12}" text-anchor="end" class="axis-title">Quantity</text>
   </svg>`;
+}
+
+function explainShifts(model) {
+  const baseline = state.baseline;
+  const dShift = model.demand.shift;
+  const sShift = model.supply.shift;
+  if (Math.abs(dShift) < 1e-7 && Math.abs(sShift) < 1e-7) return '';
+  const parts = [];
+  if (Math.abs(dShift) > 1e-7) {
+    const dir = dShift > 0 ? 'rightward' : 'leftward';
+    const cause = dShift > 0
+      ? 'Higher income, more substitutes become expensive, cheaper complements, favorable expectations, or population increase'
+      : 'Lower income, substitutes become cheaper, complements become expensive, unfavorable expectations, or population decrease';
+    parts.push(`<p><b>Demand shift ${dir}:</b> ${cause}. Quantity demanded changes at every price level.</p>`);
+  }
+  if (Math.abs(sShift) > 1e-7) {
+    const dir = sShift > 0 ? 'leftward' : 'rightward';
+    const cause = sShift > 0
+      ? 'Higher input costs, worse technology, unfavorable expectations, fewer producers, or natural disasters'
+      : 'Lower input costs, better technology, favorable expectations, more producers, or government subsidies to production';
+    parts.push(`<p><b>Supply shift ${dir}:</b> ${cause}. Quantity supplied changes at every price level.</p>`);
+  }
+  return parts.length ? `<div style="display:flex;flex-direction:column;gap:8px">${parts.join('')}</div>` : '';
 }
 
 function areaExplanation(model) {
@@ -200,6 +237,9 @@ function areaExplanation(model) {
         : model.wedge > 0
           ? 'Tax DWL: gains from trade lost between Q₁ and Q*, where marginal benefit exceeds marginal cost.'
           : 'Subsidy DWL: the excess of marginal cost over marginal benefit on the extra units between Q* and Q₁.',
+    revenue: model.q === 0
+      ? 'No trade occurs, so total revenue is zero.'
+      : 'Total revenue (TR) = Price × Quantity. The rectangle shows what buyers spend and sellers receive before any costs. When demand is elastic (Eᴅ > 1), lowering price increases TR. When inelastic (Eᴅ < 1), raising price increases TR. At unit elastic (Eᴅ = 1), TR stays constant with small price changes.',
     components: model.wedge < 0
       ? 'CS and PS overlap under a subsidy. Blue and brown hatching show both regions; the overlap is not an extra social gain. View TSS to subtract government expenditure.'
       : model.wedge > 0
@@ -209,6 +249,15 @@ function areaExplanation(model) {
   return views[state.areaView];
 }
 
+function renderTotalRevenueOnChart(model, x, y, maxQ, maxP) {
+  if (!model.q || model.q < 1e-7) return '';
+  const rectWidth = x(model.q) - x(0);
+  const rectHeight = y(0) - y(model.buyerPrice);
+  const rectX = x(0);
+  const rectY = y(model.buyerPrice);
+  return `<rect x="${rectX}" y="${rectY}" width="${rectWidth}" height="${rectHeight}" fill="none" stroke="var(--focus)" stroke-width="2" stroke-dasharray="5 3" opacity="0.7"/><text x="${rectX + rectWidth/2}" y="${rectY + rectHeight/2}" text-anchor="middle" dominant-baseline="middle" class="area-label" style="fill: var(--focus); font-weight: 600;">TR = P × Q</text>`;
+}
+
 function chartLegend(model) {
   const item=(style,label)=>`<span><i class="legend-square ${style}"></i>${label}</span>`;
   if (state.areaView==='cs') return item('cs-square','Consumer surplus');
@@ -216,12 +265,32 @@ function chartLegend(model) {
   if (state.areaView==='tss') return item('tss-square','Positive social surplus')+item('dwl-square',model.wedge<0?'Negative surplus / DWL':'DWL (excluded)');
   if (state.areaView==='government') return item('cs-square','Consumer share')+item('ps-square','Producer share');
   if (state.areaView==='dwl') return item('dwl-square','Deadweight loss');
+  if (state.areaView==='revenue') return `<span><i class="legend-square" style="background:none;border:2px dashed var(--focus)"></i>Total revenue (TR)</span>`;
   return item('cs-square','Consumer surplus')+item('ps-square','Producer surplus')+(model.wedge>0?item('transfer-square','Tax revenue'):'')+item('dwl-square','Deadweight loss');
 }
 
 
 function metricCard(label, value, detail, tone = '') {
   return `<div class="metric-card ${tone}"><span class="metric-label">${label}</span><strong>${value}</strong><span class="metric-detail">${detail}</span></div>`;
+}
+
+function calculateArcElasticity(model) {
+  const baseline = state.baseline;
+  if (Math.abs(model.q - baseline.q) < 1e-7 || Math.abs(model.buyerPrice - baseline.buyerPrice) < 1e-7) {
+    return { demand: null, supply: null };
+  }
+  const avgQ = (model.q + baseline.q) / 2;
+  const avgPd = (model.buyerPrice + baseline.buyerPrice) / 2;
+  const avgPs = (model.sellerPrice + baseline.sellerPrice) / 2;
+  const percentQ = ((model.q - baseline.q) / avgQ) * 100;
+  const percentPd = ((model.buyerPrice - baseline.buyerPrice) / avgPd) * 100;
+  const percentPs = ((model.sellerPrice - baseline.sellerPrice) / avgPs) * 100;
+  const ed = Math.abs(percentQ / percentPd);
+  const es = Math.abs(percentQ / percentPs);
+  return {
+    demand: { value: ed, percentQ, percentPd },
+    supply: { value: es, percentQ, percentPs },
+  };
 }
 
 function renderLiveMetrics(model) {
@@ -241,6 +310,14 @@ function renderLiveMetrics(model) {
   const surplusStat = (label,value,previous,tone) => `<div class="surplus-stat ${tone}"><span class="breakdown-label">${label}</span><strong>${state.examMode?direction(value,previous):money(value)}</strong><span class="delta">${delta(value,previous)}</span></div>`;
   const priceChange=model.buyerPrice-baseline.buyerPrice;
   const formula = state.policy==='tax'?'TSS = CS + PS + tax revenue':state.policy==='subsidy'?'TSS = CS + PS − subsidy expenditure':'TSS = CS + PS';
+  const elasticity = calculateArcElasticity(model);
+  const elasticitySection = (elasticity.demand || elasticity.supply) && !state.examMode
+    ? `<section class="elasticity-section"><h3>Arc elasticity (HKDSE 2028+)</h3><div class="elasticity-values">${elasticity.demand ? `<div class="elasticity-stat"><span class="breakdown-label">Price elasticity of demand (Eᴅ)</span><strong>${elasticity.demand.value.toFixed(2)}</strong><span class="elasticity-note">${Math.abs(elasticity.demand.percentQ).toFixed(1)}% ÷ ${Math.abs(elasticity.demand.percentPd).toFixed(1)}%</span></div>` : ''}${elasticity.supply ? `<div class="elasticity-stat"><span class="breakdown-label">Price elasticity of supply (Eₛ)</span><strong>${elasticity.supply.value.toFixed(2)}</strong><span class="elasticity-note">${Math.abs(elasticity.supply.percentQ).toFixed(1)}% ÷ ${Math.abs(elasticity.supply.percentPs).toFixed(1)}%</span></div>` : ''}</div><p class="elasticity-formula">Arc elasticity = % change in Q ÷ % change in P, using average P and Q</p></section>`
+    : '';
+  const revenueSection = `<section class="elasticity-section"><h3>Total revenue</h3><div class="elasticity-values"><div class="elasticity-stat"><span class="breakdown-label">Total revenue (P × Q)</span><strong>${state.examMode?direction(model.totalRevenue,baseline.baseTotalRevenue):money(model.totalRevenue)}</strong><span class="elasticity-note">${state.examMode?'Compared with starting market':`${moneyChange(model.totalRevenue-baseline.baseTotalRevenue)} from start`}</span></div></div><p class="elasticity-formula">Total revenue = price buyers pay × quantity traded. When demand is elastic, price cuts increase revenue. When inelastic, price rises increase revenue.</p></section>`;
+  const incidenceSection = state.policy === 'tax' && model.q > 0
+    ? `<section class="elasticity-section"><h3>Tax incidence insights</h3><p style="font-size:13px;color:var(--text);line-height:1.5">The party with <b>less elastic</b> curve bears more tax burden. ${elasticity.demand && elasticity.supply ? `Here: demand Eᴅ=${elasticity.demand.value.toFixed(2)}, supply Eₛ=${elasticity.supply.value.toFixed(2)}. ${elasticity.demand.value < elasticity.supply.value ? 'Demand more inelastic → consumers bear larger share' : elasticity.supply.value < elasticity.demand.value ? 'Supply more inelastic → producers bear larger share' : 'Equal elasticity → equal burden split'}.` : 'Adjust curves to see how elasticity affects burden.'}</p></section>`
+    : '';
   return {
     sentence: model.q===0
       ? 'This tax prevents trade. CS, PS and tax revenue are zero; all potential gains from trade are lost.'
@@ -248,7 +325,7 @@ function renderLiveMetrics(model) {
         ? `Compared with the starting market, the buyer price ${Math.abs(priceChange)<1e-7?'is unchanged':priceChange>0?'rises':'falls'} and traded quantity ${Math.abs(model.q-baseline.q)<1e-7?'is unchanged':model.q>baseline.q?'increases':'decreases'}.`
         : `Buyers pay ${money(model.buyerPrice,2)}; sellers receive ${money(model.sellerPrice,2)}. ${fmt(model.q,1)} units are traded.`,
     grid: outcome('Buyer price',model.buyerPrice,baseline.buyerPrice)+outcome('Seller price',model.sellerPrice,baseline.sellerPrice)+outcome('Traded quantity',model.q,baseline.q),
-    breakdown: `<section class="welfare-section"><h3>Surplus</h3><div class="breakdown-values">${surplusStat('Consumer surplus',model.cs,baseline.cs,'consumer')}${surplusStat('Producer surplus',model.ps,baseline.ps,'producer')}</div>${metricCard('Total social surplus',state.examMode?direction(model.totalSurplus,baseline.totalSurplus):money(model.totalSurplus),delta(model.totalSurplus,baseline.totalSurplus),'total')}<p class="welfare-formula">${formula}</p>${metricCard('Deadweight loss',state.examMode?amount(model.dwl):money(model.dwl,2),'Compared with these curves without policy','loss')}</section><section class="policy-results"><h3>${state.policy==='tax'?'Who pays the tax?':state.policy==='subsidy'?'Who benefits?':'Policy effect'}</h3><div class="policy-stats">${policyStats}</div>${state.policy==='none'?'':'<p class="result-note">P* is the no-policy price for the selected curves. Incidence shares are not the full changes in surplus.</p>'}</section>`
+    breakdown: `<section class="welfare-section"><h3>Surplus</h3><div class="breakdown-values">${surplusStat('Consumer surplus',model.cs,baseline.cs,'consumer')}${surplusStat('Producer surplus',model.ps,baseline.ps,'producer')}</div>${metricCard('Total social surplus',state.examMode?direction(model.totalSurplus,baseline.totalSurplus):money(model.totalSurplus),delta(model.totalSurplus,baseline.totalSurplus),'total')}<p class="welfare-formula">${formula}</p>${metricCard('Deadweight loss',state.examMode?amount(model.dwl):money(model.dwl,2),'Compared with these curves without policy','loss')}</section>${revenueSection}${incidenceSection}${elasticitySection}<section class="policy-results"><h3>${state.policy==='tax'?'Who pays the tax?':state.policy==='subsidy'?'Who benefits?':'Policy effect'}</h3><div class="policy-stats">${policyStats}</div>${state.policy==='none'?'':'<p class="result-note">P* is the no-policy price for the selected curves. Incidence shares are not the full changes in surplus.</p>'}</section>`
   };
 }
 
@@ -261,6 +338,7 @@ function refreshDynamic() {
   document.querySelector('.breakdown-row').innerHTML = live.breakdown;
   document.querySelector('.chart-legend').innerHTML = chartLegend(model);
   document.querySelector('.area-explanation').textContent = areaExplanation(model);
+  document.querySelector('.shift-explanation').innerHTML = explainShifts(model);
   const { demand: d, supply: s } = model;
   const shiftText = value => value===0?'Original':`${Math.abs(value)<10?'Small':'Large'} shift`;
   document.querySelector('#dElasticityValue').textContent = state.examMode ? '' : d.elasticity.toFixed(1);
@@ -301,7 +379,7 @@ function curveEditor(kind, curve, curves, activeId) {
     <input id="${key}Elasticity" aria-label="${title} ${state.examMode?'responsiveness':'elasticity at anchor'}" class="range ${kind}-range" type="range" min="0.2" max="2.4" step="0.1" value="${curve.elasticity}" />
     <div class="range-ends"><span>Less responsive</span><span>More responsive</span></div>
     <label class="field-label" for="${key}Shift">Shift <output id="${key}ShiftValue" aria-live="off">${curve.shift}</output></label>
-    <input id="${key}Shift" aria-label="${title} shift${state.examMode?'':' in dollars'}" class="range ${kind}-range" type="range" min="-20" max="20" step="1" value="${curve.shift}" />
+    <input id="${key}Shift" aria-label="${title} shift${state.examMode?'':' in dollars'}" class="range ${kind}-range" type="range" min="-60" max="60" step="1" value="${curve.shift}" />
     <div class="range-ends"><span>${isDemand ? 'Less demand' : 'More supply'}</span><span>${isDemand ? 'More demand' : 'Less supply'}</span></div>
     <p class="equation" id="${key}Equation"></p>
   </section>`;
@@ -335,12 +413,15 @@ function render() {
             </section>
           </aside>
           <section class="main-stage" aria-labelledby="diagram-heading">
-            <div class="stage-toolbar"><h2 id="diagram-heading">Market equilibrium</h2><div class="toolbar-actions"><button class="tool-toggle ${state.showSurplus ? 'on' : ''}" id="toggleSurplus" aria-pressed="${state.showSurplus}"><span class="check-mark" aria-hidden="true"></span>Surplus areas</button><button class="tool-toggle ${state.showGrid ? 'on' : ''}" id="toggleGrid" aria-label="Toggle chart grid" aria-pressed="${state.showGrid}"><span class="check-mark" aria-hidden="true"></span>Grid</button></div></div>
+            <div class="stage-toolbar"><h2 id="diagram-heading">Market equilibrium</h2><div class="toolbar-actions"><button class="tool-toggle ${state.showSurplus ? 'on' : ''}" id="toggleSurplus" aria-pressed="${state.showSurplus}"><span class="check-mark" aria-hidden="true"></span>Surplus areas</button><button class="tool-toggle ${state.showGrid ? 'on' : ''}" id="toggleGrid" aria-label="Toggle chart grid" aria-pressed="${state.showGrid}"><span class="check-mark" aria-hidden="true"></span>Grid</button><button class="export-button" id="exportDiagram" aria-label="Export diagram as PNG">Export PNG</button></div></div>
             <div class="chart-frame">${renderChart(model)}</div>
-            <div class="area-picker"><label for="areaView">Show area</label><select id="areaView">${[['components','CS + PS'],['cs','Consumer surplus (CS)'],['ps','Producer surplus (PS)'],['tss','Total social surplus (TSS)'],['government','Tax / subsidy shares'],['dwl','Deadweight loss (DWL)']].map(([value,label])=>`<option value="${value}" ${state.areaView===value?'selected':''}>${label}</option>`).join('')}</select></div>
+            <p class="diagram-tip">💡 Click any equilibrium point to highlight its P and Q coordinates</p>
+            <div class="area-picker"><label for="areaView">Show area</label><select id="areaView">${[['components','CS + PS'],['cs','Consumer surplus (CS)'],['ps','Producer surplus (PS)'],['tss','Total social surplus (TSS)'],['government','Tax / subsidy shares'],['dwl','Deadweight loss (DWL)'],['revenue','Total revenue (TR)']].map(([value,label])=>`<option value="${value}" ${state.areaView===value?'selected':''}>${label}</option>`).join('')}</select></div>
+            <div class="area-picker"><label for="changeView">Show change</label><select id="changeView">${[['none','No change shading'],['cs','ΔCS (change in CS)'],['ps','ΔPS (change in PS)'],['tss','ΔTSS (change in TSS)'],['revenue','ΔTR (change in TR)'],['dwl','DWL (loss)']].map(([value,label])=>`<option value="${value}" ${state.changeView===value?'selected':''}>${label}</option>`).join('')}</select></div>
             <div class="chart-legend" aria-label="Diagram legend"><span><i class="legend-square cs-square"></i>Consumer surplus</span><span><i class="legend-square ps-square"></i>Producer surplus</span><span><i class="legend-square dwl-square"></i>Deadweight loss</span></div>
             <p class="change-sentence" role="status" aria-live="polite">${live.sentence}</p>
             <p class="area-explanation"></p>
+            <div class="shift-explanation" style="margin: 16px 0; padding: 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 5px; font-size: 13px;"></div>
             <div class="diagram-notes"><p><b>E₀</b> Starting market ${state.examMode?'':'<span>$72 / 50 units</span>'}</p><p><b>E₁</b> Current outcome</p><p><b>E*</b> Current curves without policy</p></div>
             <p class="curve-help">Add a curve to compare scenarios. Select its label to use it in the calculation.</p>
           </section>
@@ -385,11 +466,51 @@ function bindEvents() {
   document.querySelectorAll('[data-policy]').forEach(button => button.addEventListener('click', () => { state.policy = button.dataset.policy; if (state.policy === 'none') state.policyAmount = 0; render(); }));
   document.querySelectorAll('[data-demand]').forEach(button => button.addEventListener('click', () => { state.activeDemand = Number(button.dataset.demand); render(); }));
   document.querySelectorAll('[data-supply]').forEach(button => button.addEventListener('click', () => { state.activeSupply = Number(button.dataset.supply); render(); }));
-  document.querySelector('#addDemand').addEventListener('click', () => { const previous = getModel().demand; const next = { ...previous, id: state.nextDemandId++, shift: clamp(previous.shift + 8, -20, 20) }; state.demands.push(next); state.activeDemand = next.id; render(); });
-  document.querySelector('#addSupply').addEventListener('click', () => { const previous = getModel().supply; const next = { ...previous, id: state.nextSupplyId++, shift: clamp(previous.shift - 8, -20, 20) }; state.supplies.push(next); state.activeSupply = next.id; render(); });
+  document.querySelector('#addDemand').addEventListener('click', () => { const previous = getModel().demand; const next = { ...previous, id: state.nextDemandId++, shift: clamp(previous.shift + 8, -60, 60) }; state.demands.push(next); state.activeDemand = next.id; render(); });
+  document.querySelector('#addSupply').addEventListener('click', () => { const previous = getModel().supply; const next = { ...previous, id: state.nextSupplyId++, shift: clamp(previous.shift - 8, -60, 60) }; state.supplies.push(next); state.activeSupply = next.id; render(); });
   document.querySelector('#toggleSurplus').addEventListener('click', () => { state.showSurplus = !state.showSurplus; render(); });
   document.querySelector('#toggleGrid').addEventListener('click', () => { state.showGrid = !state.showGrid; render(); });
   document.querySelector('#resetButton').addEventListener('click', resetState);
+  document.querySelector('#exportDiagram').addEventListener('click', exportDiagram);
+  document.querySelectorAll('.eq-marker').forEach(marker => {
+    marker.addEventListener('click', () => {
+      const q = Number(marker.dataset.q);
+      const p = Number(marker.dataset.p);
+      if (state.highlightedPoint && Math.abs(state.highlightedPoint.q - q) < 1e-7 && Math.abs(state.highlightedPoint.p - p) < 1e-7) {
+        state.highlightedPoint = null;
+      } else {
+        state.highlightedPoint = { q, p };
+      }
+      refreshDynamic();
+    });
+  });
+}
+
+async function exportDiagram() {
+  const svg = document.querySelector('.market-chart');
+  const canvas = document.createElement('canvas');
+  const scale = 2;
+  canvas.width = 800 * scale;
+  canvas.height = 550 * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  ctx.fillStyle = 'white';
+  ctx.fillRect(0, 0, 800, 550);
+  const svgData = new XMLSerializer().serializeToString(svg);
+  const img = new Image();
+  const blob = new Blob([svgData], { type: 'image/svg+xml;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  img.onload = () => {
+    ctx.drawImage(img, 0, 0);
+    URL.revokeObjectURL(url);
+    canvas.toBlob(blob => {
+      const link = document.createElement('a');
+      link.download = `market-diagram-${Date.now()}.png`;
+      link.href = URL.createObjectURL(blob);
+      link.click();
+    });
+  };
+  img.src = url;
 }
 
 function resetState() {

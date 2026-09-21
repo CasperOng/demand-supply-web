@@ -39,7 +39,9 @@ export function calculateMarket(demand, supply, policy = 'none', amount = 0) {
   const sellerBenefit = policy === 'subsidy' ? ps - basePs : 0;
   const buyerSubsidyShare = policy === 'subsidy' ? (pBase - buyerPrice) * q : 0;
   const sellerSubsidyShare = policy === 'subsidy' ? (sellerPrice - pBase) * q : 0;
-  return { demand, supply, policy, wedge, da, db, sa, sb, supplyZero, qBase, pBase, q, buyerPrice, sellerPrice, cs, ps, transfer, totalSurplus, baseCs, basePs, baseTotal, dwl, buyerBurden, sellerBurden, buyerBenefit, sellerBenefit, buyerSubsidyShare, sellerSubsidyShare };
+  const totalRevenue = buyerPrice * q;
+  const baseTotalRevenue = pBase * qBase;
+  return { demand, supply, policy, wedge, da, db, sa, sb, supplyZero, qBase, pBase, q, buyerPrice, sellerPrice, cs, ps, transfer, totalSurplus, baseCs, basePs, baseTotal, dwl, buyerBurden, sellerBurden, buyerBenefit, sellerBenefit, buyerSubsidyShare, sellerSubsidyShare, totalRevenue, baseTotalRevenue };
 }
 
 // Polygons are in economic (Q, P) coordinates. Both the SVG and area checks

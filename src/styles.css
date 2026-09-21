@@ -119,10 +119,13 @@ h3 { font-size: 14px; font-weight: 650; }
 .toolbar-actions { display: flex; gap: 13px; }
 .tool-toggle { display: inline-flex; align-items: center; gap: 6px; border: 0; background: transparent; padding: 5px 0; white-space: nowrap; font-size: 12px; color: var(--muted); }
 .tool-toggle:hover { color: var(--text); }
+.export-button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--text); background: transparent; border-radius: 4px; font-size: 12px; font-weight: 500; color: var(--text); white-space: nowrap; cursor: pointer; }
+.export-button:hover { background: var(--text); color: var(--surface); }
 .check-mark { width: 12px; height: 12px; border: 1px solid var(--track); border-radius: 3px; position: relative; }
 .tool-toggle.on .check-mark { background: var(--text); border-color: var(--text); }
 .tool-toggle.on .check-mark::after { content: ""; position: absolute; width: 5px; height: 3px; border-left: 1px solid var(--surface); border-bottom: 1px solid var(--surface); left: 2px; top: 2px; transform: rotate(-45deg); }
 .chart-frame { border: 1px solid var(--line); border-radius: 5px; background: var(--surface); padding: 22px 12px 10px; }
+.diagram-tip { margin: 10px 0 14px; font-size: 12px; color: var(--muted); text-align: center; }
 .market-chart { display: block; width: 100%; height: auto; }
 .plot-bg { fill: var(--surface); }
 .grid-line { stroke: var(--line); stroke-width: .7; }
@@ -139,10 +142,18 @@ h3 { font-size: 14px; font-weight: 650; }
 .cs-area { fill: var(--demand-wash); }
 .ps-area { fill: var(--supply-wash); }
 .dwl-area { fill: var(--loss-wash); stroke: var(--loss); stroke-width: .8; }
+.gain-area { fill: #2d5a3d; stroke: #4ade80; stroke-width: 1.2; opacity: 0.6; }
+.loss-area { fill: #5a2d2d; stroke: #ef4444; stroke-width: 1.2; opacity: 0.6; }
 .eq-guide { stroke: var(--muted); stroke-width: 1; stroke-dasharray: 4 5; }
+.highlight-guide { stroke: var(--focus); stroke-width: 2; stroke-dasharray: 0; }
+.eq-marker.highlighted circle { stroke: var(--focus); stroke-width: 3; }
+.eq-marker.highlighted text { fill: var(--focus); font-weight: 700; }
 .eq-dot { fill: var(--text); stroke: var(--surface); stroke-width: 2; }
 .base-dot { fill: var(--surface); stroke: var(--muted); stroke-width: 1.5; }
 .eq-label, .base-label { fill: var(--text); font-size: 15px; }
+.price-label { font-size: 12px; fill: var(--muted); }
+.buyer-label { fill: var(--demand); }
+.seller-label { fill: var(--supply); }
 .base-label { fill: var(--muted); }
 .seller-dot { fill: var(--supply); stroke: var(--surface); stroke-width: 2; }
 .policy-line, .policy-cap { stroke: var(--loss); stroke-width: 1.5; }
