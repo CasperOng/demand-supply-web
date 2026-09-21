@@ -188,8 +188,14 @@ struct ControlsView: View {
                     onSelect: { state.activeDemandId = $0 },
                     onAdd: { state.addDemand() },
                     onRemove: { state.removeDemand($0) },
-                    elasticity: Binding(get: { state.activeDemand.elasticity }, set: { state.updateActiveDemand { $0.elasticity = $1 } }),
-                    shift: Binding(get: { state.activeDemand.shift }, set: { state.updateActiveDemand { $0.shift = $1 } }),
+                    elasticity: Binding(
+                        get: { state.activeDemand.elasticity },
+                        set: { newValue in state.updateActiveDemand { $0.elasticity = newValue } }
+                    ),
+                    shift: Binding(
+                        get: { state.activeDemand.shift },
+                        set: { newValue in state.updateActiveDemand { $0.shift = newValue } }
+                    ),
                     examMode: state.examMode
                 )
 
@@ -203,8 +209,14 @@ struct ControlsView: View {
                     onSelect: { state.activeSupplyId = $0 },
                     onAdd: { state.addSupply() },
                     onRemove: { state.removeSupply($0) },
-                    elasticity: Binding(get: { state.activeSupply.elasticity }, set: { state.updateActiveSupply { $0.elasticity = $1 } }),
-                    shift: Binding(get: { state.activeSupply.shift }, set: { state.updateActiveSupply { $0.shift = $1 } }),
+                    elasticity: Binding(
+                        get: { state.activeSupply.elasticity },
+                        set: { newValue in state.updateActiveSupply { $0.elasticity = newValue } }
+                    ),
+                    shift: Binding(
+                        get: { state.activeSupply.shift },
+                        set: { newValue in state.updateActiveSupply { $0.shift = newValue } }
+                    ),
                     examMode: state.examMode
                 )
 
