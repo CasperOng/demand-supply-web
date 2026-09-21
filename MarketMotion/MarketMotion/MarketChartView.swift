@@ -174,6 +174,65 @@ struct MarketChartView: View {
             yAxis.move(to: CGPoint(x: padding.leading, y: padding.top))
             yAxis.addLine(to: CGPoint(x: padding.leading, y: height - padding.bottom))
             context.stroke(yAxis, with: .color(.black), lineWidth: 2)
+
+            // Axis labels
+            if !examMode {
+                // Y-axis (Price) labels
+                for i in 0...5 {
+                    let p = Double(i) * maxP / 5
+                    let y = yScale(p)
+                    let text = Text(String(format: "%.0f", p))
+                        .font(.system(size: 12))
+                        .foregroundColor(.black)
+                    context.draw(text, at: CGPoint(x: padding.leading - 25, y: y))
+                }
+
+                // X-axis (Quantity) labels
+                for i in 0...5 {
+                    let q = Double(i) * maxQ / 5
+                    let x = xScale(q)
+                    let text = Text(String(format: "%.0f", q))
+                        .font(.system(size: 12))
+                        .foregroundColor(.black)
+                    context.draw(text, at: CGPoint(x: x, y: height - padding.bottom + 20))
+                }
+            }
+
+            // Axis titles
+            let priceLabel = Text(examMode ? "Price" : "Price ($)")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(.black)
+            context.draw(priceLabel, at: CGPoint(x: padding.leading, y: padding.top - 20))
+
+            let quantityLabel = Text("Quantity")
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(.black)
+            context.draw(quantityLabel, at: CGPoint(x: width - padding.trailing, y: height - 10))
+
+            // Area labels
+            if showSurplus {
+                let regions = EconomicsCalculator.welfareRegions(model)
+
+                func drawLabel(_ text: String, points: [Point]) {
+                    guard !points.isEmpty else { return }
+                    let avgQ = points.reduce(0.0) { $0 + $1.q } / Double(points.count)
+                    let avgP = points.reduce(0.0) { $0 + $1.p } / Double(points.count)
+                    let label = Text(text)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundColor(.white)
+                    context.draw(label, at: CGPoint(x: xScale(avgQ), y: yScale(avgP)))
+                }
+
+                if areaView == .components || areaView == .cs {
+                    if model.cs > 50 { drawLabel("CS", points: regions.cs) }
+                }
+                if areaView == .components || areaView == .ps {
+                    if model.ps > 50 { drawLabel("PS", points: regions.ps) }
+                }
+                if areaView == .dwl || areaView == .components {
+                    if model.dwl > 50 { drawLabel("DWL", points: regions.dwl) }
+                }
+            }
         }
         .aspectRatio(width / height, contentMode: .fit)
         .accessibilityLabel(examMode
