@@ -1,5 +1,6 @@
 """Run against Vite at localhost:5173 using Python Playwright."""
 from pathlib import Path
+import os
 from playwright.sync_api import sync_playwright, expect
 
 RESULTS = Path('test-results')
@@ -7,10 +8,10 @@ RESULTS.mkdir(exist_ok=True)
 
 with sync_playwright() as p:
     browser = p.chromium.launch(headless=True)
-    page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1)
+    page = browser.new_page(viewport={"width": 1440, "height": 1000}, device_scale_factor=1, color_scheme='light')
     errors = []
     page.on('pageerror', lambda error: errors.append(str(error)))
-    page.goto('http://localhost:5173')
+    page.goto(os.environ.get('APP_URL', 'http://localhost:5173'))
     page.wait_for_load_state('networkidle')
     expect(page.get_by_role('heading', name='Market equilibrium')).to_be_visible()
 
@@ -96,6 +97,13 @@ with sync_playwright() as p:
     page.get_by_role('button', name='Reset market', exact=True).click()
     page.set_viewport_size({'width': 390, 'height': 844})
     page.screenshot(path=str(RESULTS / 'mobile.png'), full_page=True)
+    page.emulate_media(color_scheme='dark', reduced_motion='reduce')
+    page.set_viewport_size({'width': 1440, 'height': 1000})
+    page.get_by_role('button', name='Tax', exact=True).click()
+    page.locator('#policyAmount').fill('24')
+    page.screenshot(path=str(RESULTS / 'dark.png'), full_page=True)
+    page.set_viewport_size({'width': 390, 'height': 844})
+    page.screenshot(path=str(RESULTS / 'dark-mobile.png'), full_page=True)
     assert not errors, errors
     print('PASS: drag, keyboard, reset, curve scenarios, taxes, subsidies, overlays, edge cases, five viewport widths; no runtime errors.')
     browser.close()
