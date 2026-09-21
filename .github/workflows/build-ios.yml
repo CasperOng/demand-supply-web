@@ -22,19 +22,34 @@ jobs:
       - name: Show Xcode version
         run: xcodebuild -version
 
-      - name: Show available destinations
-        run: xcodebuild -showdestinations -project MarketMotion.swiftpm
-        continue-on-error: true
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
-      - name: Resolve Swift dependencies
+      - name: List source files
         run: |
-          cd MarketMotion.swiftpm
-          swift package resolve
+          echo "Source files in MarketMotion/MarketMotion:"
+          ls -la MarketMotion/MarketMotion/
 
-      - name: Build for iOS Simulator
+      - name: Generate Xcode project
         run: |
-          cd MarketMotion.swiftpm
+          cd MarketMotion
+          xcodegen generate
+
+      - name: Verify Xcode project
+        run: |
+          cd MarketMotion
+          if [ -f MarketMotion.xcodeproj/project.pbxproj ]; then
+            echo "✓ Xcode project generated successfully"
+          else
+            echo "✗ Project generation failed"
+            exit 1
+          fi
+
+      - name: Build for iOS Simulator (smoke test)
+        run: |
+          cd MarketMotion
           xcodebuild clean build \
+            -project MarketMotion.xcodeproj \
             -scheme MarketMotion \
             -destination 'platform=iOS Simulator,name=iPhone 15 Pro' \
             -configuration Release \
@@ -44,8 +59,9 @@ jobs:
 
       - name: Build archive for device
         run: |
-          cd MarketMotion.swiftpm
+          cd MarketMotion
           xcodebuild archive \
+            -project MarketMotion.xcodeproj \
             -scheme MarketMotion \
             -archivePath ./build/MarketMotion.xcarchive \
             -destination 'generic/platform=iOS' \
@@ -57,7 +73,7 @@ jobs:
 
       - name: Create unsigned IPA
         run: |
-          cd MarketMotion.swiftpm
+          cd MarketMotion
           mkdir -p ./build/Payload
           cp -r ./build/MarketMotion.xcarchive/Products/Applications/MarketMotion.app ./build/Payload/
           cd ./build
@@ -68,20 +84,20 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: MarketMotion-unsigned-ipa
-          path: MarketMotion.swiftpm/build/MarketMotion-unsigned.ipa
+          path: MarketMotion/build/MarketMotion-unsigned.ipa
           retention-days: 30
 
       - name: Upload dSYM for debugging
         uses: actions/upload-artifact@v4
         with:
           name: MarketMotion-dSYM
-          path: MarketMotion.swiftpm/build/MarketMotion.xcarchive/dSYMs
+          path: MarketMotion/build/MarketMotion.xcarchive/dSYMs
           retention-days: 30
         if: always()
 
       - name: Generate build info
         run: |
-          cd MarketMotion.swiftpm/build
+          cd MarketMotion/build
           cat > build-info.txt << EOF
           Build Date: $(date)
           Commit: ${{ github.sha }}
@@ -95,5 +111,5 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: build-info
-          path: MarketMotion.swiftpm/build/build-info.txt
+          path: MarketMotion/build/build-info.txt
           retention-days: 90
