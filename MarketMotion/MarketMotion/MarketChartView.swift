@@ -36,12 +36,7 @@ struct MarketChartView: View {
             }
 
             // Background
-            let plotRect = CGRect(
-                x: padding.leading,
-                y: padding.top,
-                width: innerW,
-                height: innerH
-            )
+            let plotRect = CGRect(x: padding.leading, y: padding.top, width: innerW, height: innerH)
             context.fill(Path(plotRect), with: .color(.white))
 
             // Grid
@@ -122,11 +117,7 @@ struct MarketChartView: View {
                 path.addLine(to: CGPoint(x: xScale(maxQ), y: yScale(p1)))
 
                 let isActive = demand.id == activeDemandId
-                context.stroke(
-                    path,
-                    with: .color(.blue.opacity(isActive ? 1.0 : 0.4)),
-                    lineWidth: isActive ? 2.5 : 2
-                )
+                context.stroke(path, with: .color(.blue.opacity(isActive ? 1.0 : 0.4)), lineWidth: isActive ? 2.5 : 2)
             }
 
             // Supply curves
@@ -144,14 +135,10 @@ struct MarketChartView: View {
                 path.addLine(to: CGPoint(x: xScale(maxQ), y: yScale(p1)))
 
                 let isActive = supply.id == activeSupplyId
-                context.stroke(
-                    path,
-                    with: .color(.brown.opacity(isActive ? 1.0 : 0.4)),
-                    lineWidth: isActive ? 2.5 : 2
-                )
+                context.stroke(path, with: .color(.brown.opacity(isActive ? 1.0 : 0.4)), lineWidth: isActive ? 2.5 : 2)
             }
 
-            // Policy supply curve
+            // Policy supply curve (dashed)
             if abs(model.wedge) > 1e-8 {
                 var path = Path()
                 let zeroQ = max(0, -(model.sa + model.wedge) / model.sb)
@@ -167,11 +154,10 @@ struct MarketChartView: View {
                 context.stroke(path, with: .color(.brown), style: StrokeStyle(lineWidth: 2, dash: [5, 3]))
             }
 
-            // Equilibrium points
-            let eqY = yScale(model.buyerPrice)
-            let eqX = xScale(model.q)
-
+            // Equilibrium point
             if model.q > 0 {
+                let eqY = yScale(model.buyerPrice)
+                let eqX = xScale(model.q)
                 context.fill(
                     Path(ellipseIn: CGRect(x: eqX - 5, y: eqY - 5, width: 10, height: 10)),
                     with: .color(.red)
@@ -191,12 +177,8 @@ struct MarketChartView: View {
         }
         .aspectRatio(width / height, contentMode: .fit)
         .accessibilityLabel(examMode
-            ? "Demand and supply diagram with symbolic prices and quantities"
-            : "Demand and supply: quantity \(formatNumber(model.q))"
+            ? "Demand and supply diagram"
+            : "Quantity: \(String(format: "%.1f", model.q))"
         )
-    }
-
-    private func formatNumber(_ value: Double, decimals: Int = 1) -> String {
-        String(format: "%.\(decimals)f", value)
     }
 }

@@ -1,6 +1,6 @@
 import Foundation
 
-struct Curve: Identifiable, Codable {
+struct Curve: Identifiable, Codable, Equatable {
     let id: Int
     var elasticity: Double
     var shift: Double
@@ -50,7 +50,7 @@ enum PolicyType: String, CaseIterable, Codable {
     case subsidy = "Subsidy"
 }
 
-struct Point {
+struct Point: Equatable {
     let q: Double
     let p: Double
 }
