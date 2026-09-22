@@ -2,6 +2,7 @@ import SwiftUI
 
 struct ContentView: View {
     @State private var state = MarketState()
+    @State private var showingQuickActions = false
 
     var body: some View {
         NavigationStack {
@@ -46,11 +47,50 @@ struct ContentView: View {
             .navigationTitle("Market Motion")
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Reset", systemImage: "arrow.counterclockwise") {
-                        state.reset()
+                ToolbarItem(placement: .topBarLeading) {
+                    HStack(spacing: 12) {
+                        Button {
+                            state.undo()
+                        } label: {
+                            Image(systemName: "arrow.uturn.backward")
+                        }
+                        .disabled(!state.canUndo)
+
+                        Button {
+                            state.redo()
+                        } label: {
+                            Image(systemName: "arrow.uturn.forward")
+                        }
+                        .disabled(!state.canRedo)
                     }
                 }
+
+                ToolbarItem(placement: .topBarTrailing) {
+                    Menu {
+                        Button("Quick actions", systemImage: "bolt.fill") {
+                            showingQuickActions = true
+                        }
+
+                        Divider()
+
+                        Button("Reset market", systemImage: "arrow.counterclockwise") {
+                            state.reset()
+                        }
+
+                        Button(state.comparisonMode ? "Exit comparison" : "Compare before/after", systemImage: "rectangle.split.2x1") {
+                            state.toggleComparisonMode()
+                        }
+
+                        Button("Export diagram", systemImage: "square.and.arrow.up") {
+                            // TODO: Implement export
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle")
+                    }
+                }
+            }
+            .sheet(isPresented: $showingQuickActions) {
+                QuickActionsView(state: state)
             }
         }
     }
@@ -79,23 +119,77 @@ struct DiagramView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            let model = state.getModel()
+            if state.comparisonMode, let snapshotModel = state.getSnapshotModel() {
+                // Comparison mode: side-by-side
+                HStack(spacing: 12) {
+                    VStack {
+                        Text("Before")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8)
 
-            MarketChartView(
-                model: model,
-                baseline: state.baseline,
-                showSurplus: state.showSurplus,
-                showGrid: state.showGrid,
-                examMode: state.examMode,
-                areaView: state.areaView,
-                allDemands: state.demands,
-                allSupplies: state.supplies,
-                activeDemandId: state.activeDemandId,
-                activeSupplyId: state.activeSupplyId
-            )
-            .padding()
-            .background(Color(uiColor: .systemBackground))
-            .clipShape(RoundedRectangle(cornerRadius: 12))
+                        MarketChartView(
+                            model: snapshotModel,
+                            baseline: state.baseline,
+                            showSurplus: state.showSurplus,
+                            showGrid: state.showGrid,
+                            examMode: state.examMode,
+                            areaView: state.areaView,
+                            allDemands: state.snapshotState?.demands ?? [],
+                            allSupplies: state.snapshotState?.supplies ?? [],
+                            activeDemandId: state.snapshotState?.activeDemandId ?? 1,
+                            activeSupplyId: state.snapshotState?.activeSupplyId ?? 1
+                        )
+                        .padding(8)
+                        .background(Color(uiColor: .systemBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+
+                    VStack {
+                        Text("After")
+                            .font(.caption.weight(.semibold))
+                            .foregroundStyle(.secondary)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .padding(.horizontal, 8)
+
+                        MarketChartView(
+                            model: state.getModel(),
+                            baseline: state.baseline,
+                            showSurplus: state.showSurplus,
+                            showGrid: state.showGrid,
+                            examMode: state.examMode,
+                            areaView: state.areaView,
+                            allDemands: state.demands,
+                            allSupplies: state.supplies,
+                            activeDemandId: state.activeDemandId,
+                            activeSupplyId: state.activeSupplyId
+                        )
+                        .padding(8)
+                        .background(Color(uiColor: .systemBackground))
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                }
+            } else {
+                // Normal mode: single chart
+                let model = state.getModel()
+
+                MarketChartView(
+                    model: model,
+                    baseline: state.baseline,
+                    showSurplus: state.showSurplus,
+                    showGrid: state.showGrid,
+                    examMode: state.examMode,
+                    areaView: state.areaView,
+                    allDemands: state.demands,
+                    allSupplies: state.supplies,
+                    activeDemandId: state.activeDemandId,
+                    activeSupplyId: state.activeSupplyId
+                )
+                .padding()
+                .background(Color(uiColor: .systemBackground))
+                .clipShape(RoundedRectangle(cornerRadius: 12))
+            }
 
             HStack {
                 Toggle("Surplus", isOn: $state.showSurplus)
@@ -306,7 +400,7 @@ struct CurveEditorView: View {
                         .foregroundStyle(.secondary)
                 }
 
-                Slider(value: $shift, in: -20...20, step: 1)
+                Slider(value: $shift, in: -60...60, step: 1)
             }
         }
     }
@@ -326,6 +420,7 @@ struct PolicyEditorView: View {
             }
             .pickerStyle(.segmented)
             .onChange(of: state.policy) { _, newValue in
+                state.pushHistory()
                 if newValue == .none { state.policyAmount = 0 }
             }
 
@@ -341,6 +436,54 @@ struct PolicyEditorView: View {
 
                 Slider(value: $state.policyAmount, in: 0...30, step: 1)
                     .disabled(state.policy == .none)
+            }
+        }
+    }
+}
+
+struct QuickActionsView: View {
+    @Bindable var state: MarketState
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Section("Common scenarios") {
+                    Button {
+                        state.imposeTax()
+                        dismiss()
+                    } label: {
+                        Label("Impose tax", systemImage: "arrow.up.circle.fill")
+                    }
+
+                    Button {
+                        state.imposeSubsidy()
+                        dismiss()
+                    } label: {
+                        Label("Impose subsidy", systemImage: "arrow.down.circle.fill")
+                    }
+
+                    Button {
+                        state.increaseDemand()
+                        dismiss()
+                    } label: {
+                        Label("Increase demand", systemImage: "chart.line.uptrend.xyaxis")
+                    }
+
+                    Button {
+                        state.reduceCost()
+                        dismiss()
+                    } label: {
+                        Label("Reduce production cost", systemImage: "arrow.down.forward.circle")
+                    }
+                }
+            }
+            .navigationTitle("Quick actions")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Done") { dismiss() }
+                }
             }
         }
     }
