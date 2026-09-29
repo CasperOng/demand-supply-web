@@ -81,3 +81,13 @@ The tool covers selected compulsory demand/supply and efficiency topics from the
 - Sources are documented in docs/economics-review.md with links to official EDB curriculum documents.
 
 When adding features or modifying economic logic, verify against the test suite and check that polygon regions still match reported metrics. The independent integration test in the economics test file catches regressions in welfare accounting.
+
+## Local CI/CD runner
+
+GitHub Actions jobs for this repository may run on the manually started local self-hosted runner on Casper's Mac. The runner is an Apple Silicon macOS runner, and its runner files, job workspace, temporary files, and tool cache are stored only on the external volume at `/Volumes/Casper's Crucial X10 Pro for Mac mini/github-actions-runner/`.
+
+Before expecting CI/CD jobs to run locally, start this repository's runner in a Terminal and keep that Terminal open:
+
+    "/Volumes/Casper's Crucial X10 Pro for Mac mini/github-actions-runner/REPO/start-runner.sh"
+
+Replace `REPO` with this repository's runner directory name. Press Control-C in that Terminal to take the runner offline. Pushing to GitHub while it is offline queues eligible jobs until the runner is started; do not assume a workflow has run until GitHub reports it completed.
