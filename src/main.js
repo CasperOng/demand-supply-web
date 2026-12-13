@@ -1,7 +1,7 @@
 import './styles.css';
 import { initialDemand, initialSupply, calculateMarket, curveParameters, welfareRegions } from './economics.js';
 import { applyPriceControl } from './price-control.js';
-import { TOPICS, topicPreset, getGuidance } from './guidance.js';
+import { TOPICS, topicPreset } from './guidance.js';
 import { initTooltips } from './tooltips.js';
 
 const state = {
@@ -742,7 +742,6 @@ function refreshDynamic() {
     else input.removeAttribute('aria-valuetext');
   });
   recordHistoryDebounced();
-  refreshGuide();
 }
 
 function curveEditor(kind, curve, curves, activeId) {
@@ -804,108 +803,12 @@ function renderAreaControls(model) {
 }
 
 
-function guidanceContext(model) {
-  return {
-    topic: state.topic,
-    examMode: state.examMode,
-    areaView: state.areaView,
-    policy: state.policy,
-    policyAmount: state.policyAmount,
-    demand: model.demand,
-    supply: model.supply,
-    model,
-    baseline: state.baseline,
-  };
-}
-
 function renderTopicRail() {
-  return `<div class="rail-head"><p class="rail-kicker">Guided topics · 引導課題</p><h2 class="rail-title">Choose a lens <span class="label-zh">選一個角度</span></h2></div>
-    <div class="topic-list" role="group" aria-label="Guided topics">
+  return `<div class="rail-head"><p class="rail-kicker">Topics · 課題</p><h2 class="rail-title">Choose a lens <span class="label-zh">選一個角度</span></h2></div>
+    <div class="topic-list" role="group" aria-label="Economics topics">
       ${TOPICS.map(topic => `<button class="topic-card ${state.topic === topic.key ? 'active' : ''}" data-topic="${topic.key}" aria-pressed="${state.topic === topic.key}"><span class="topic-glyph" aria-hidden="true">${topic.glyph}</span><span class="topic-copy"><span class="topic-zh">${topic.zh}</span><span class="topic-en">${topic.en}</span></span></button>`).join('')}
     </div>
-    <div class="rail-foot"><p class="rail-note">Each topic loads a starting scenario. Move any slider and the question follows.<br><span>每個課題會載入一個起點；拉動任何滑桿，引導問題會跟住變。</span></p><button class="rail-reset" id="railReset" type="button">Reset to baseline · 重設</button></div>`;
-}
-
-function renderGuidePanel(guide) {
-  return `<div class="guide-head"><div class="guide-avatar" aria-hidden="true">CY</div><div class="guide-head-copy"><p class="guide-kicker">Socratic guide · 引導</p><h2>Mr. C.Yiu</h2></div><button class="guide-close" id="guideCloseBtn" type="button" aria-label="Close guide">×</button></div>
-    <div class="guide-topic"><span class="guide-topic-glyph" aria-hidden="true">${guide.glyph}</span><span>${guide.topicLabel.zh}</span><span class="guide-topic-en">${guide.topicLabel.en}</span></div>
-    <p class="guide-status" id="guideStatus">${escapeHtml(guide.status.zh)}<br><span>${escapeHtml(guide.status.en)}</span></p>
-    <section class="guide-question" aria-live="polite"><p class="guide-zh" id="guideQuestionZh">${escapeHtml(guide.prompt.zh)}</p><p class="guide-en" id="guideQuestionEn">${escapeHtml(guide.prompt.en)}</p></section>
-    <div class="guide-hint" id="guideHint" ${state.guidanceStage === 'ask' ? 'hidden' : ''}><p class="guide-label">Hint · 提示</p><p class="guide-zh" id="guideHintZh">${escapeHtml(guide.hint.zh)}</p><p class="guide-en" id="guideHintEn">${escapeHtml(guide.hint.en)}</p></div>
-    <div class="guide-explanation" id="guideExplanation" ${state.guidanceStage === 'explain' ? '' : 'hidden'}><p class="guide-label">Explanation · 解釋</p><p class="guide-zh" id="guideExplanationZh">${escapeHtml(guide.explanation.zh)}</p><p class="guide-en" id="guideExplanationEn">${escapeHtml(guide.explanation.en)}</p></div>
-    <div class="guide-actions"><button class="helper-chip" id="guideHintBtn" aria-pressed="${state.guidanceStage === 'hint'}">Hint · 提示</button><button class="helper-chip" id="guideExplainBtn" aria-pressed="${state.guidanceStage === 'explain'}">Explain · 解釋</button><button class="helper-chip ghost" id="guideResetBtn">New question · 新問題</button></div>
-    <label class="guide-answer-label" for="guideAnswer">Your reasoning · 你嘅想法</label>
-    <textarea id="guideAnswer" class="guide-answer" rows="2" placeholder="寫低你嘅下一步… / Write your next step…">${escapeHtml(state.guideAnswer)}</textarea>
-    <button class="guide-check" id="guideCheckBtn">Check my reasoning · 檢查思路</button>
-    <p class="guide-footnote">One question at a time. Move the diagram, then answer.<br><span>每次只問一條；拉動圖表，再作答。</span></p>`;
-}
-
-function refreshGuide() {
-  const model = getModel();
-  const guide = getGuidance(guidanceContext(model));
-  const set = (id, value) => { const node = document.getElementById(id); if (node) node.textContent = value; };
-  set('guideQuestionZh', guide.prompt.zh);
-  set('guideQuestionEn', guide.prompt.en);
-  set('guideHintZh', guide.hint.zh);
-  set('guideHintEn', guide.hint.en);
-  set('guideExplanationZh', guide.explanation.zh);
-  set('guideExplanationEn', guide.explanation.en);
-  const status = document.getElementById('guideStatus');
-  if (status) status.innerHTML = `${escapeHtml(guide.status.zh)}<br><span>${escapeHtml(guide.status.en)}</span>`;
-  const hint = document.getElementById('guideHint');
-  if (hint) hint.hidden = state.guidanceStage === 'ask';
-  const explanation = document.getElementById('guideExplanation');
-  if (explanation) explanation.hidden = state.guidanceStage !== 'explain';
-  const hintBtn = document.getElementById('guideHintBtn');
-  if (hintBtn) hintBtn.setAttribute('aria-pressed', String(state.guidanceStage === 'hint'));
-  const explainBtn = document.getElementById('guideExplainBtn');
-  if (explainBtn) explainBtn.setAttribute('aria-pressed', String(state.guidanceStage === 'explain'));
-}
-
-function syncGuideMode() {
-  const panel = document.querySelector('#guidePanel');
-  const toggle = document.querySelector('#guideToggle');
-  const backdrop = document.querySelector('#guideBackdrop');
-  if (!panel || !toggle || !backdrop) return;
-  const mobile = window.matchMedia('(max-width: 899px)').matches;
-  if (mobile) {
-    panel.setAttribute('role', 'dialog');
-    panel.setAttribute('aria-modal', 'true');
-    toggle.hidden = false;
-    toggle.setAttribute('aria-expanded', String(panel.classList.contains('open')));
-    if (!panel.classList.contains('open')) {
-      panel.inert = true;
-      panel.setAttribute('aria-hidden', 'true');
-    }
-  } else {
-    panel.classList.remove('open');
-    panel.inert = false;
-    panel.removeAttribute('aria-hidden');
-    panel.setAttribute('role', 'complementary');
-    panel.removeAttribute('aria-modal');
-    toggle.hidden = true;
-    backdrop.hidden = true;
-  }
-}
-
-function setGuideOpen(open) {
-  const panel = document.querySelector('#guidePanel');
-  const toggle = document.querySelector('#guideToggle');
-  const backdrop = document.querySelector('#guideBackdrop');
-  if (!panel || !toggle || !backdrop) return;
-  if (!window.matchMedia('(max-width: 899px)').matches) return;
-  panel.classList.toggle('open', open);
-  backdrop.hidden = !open;
-  backdrop.classList.toggle('open', open);
-  toggle.setAttribute('aria-expanded', String(open));
-  if (open) {
-    panel.inert = false;
-    panel.removeAttribute('aria-hidden');
-    document.querySelector('#guideCloseBtn')?.focus();
-  } else {
-    panel.inert = true;
-    panel.setAttribute('aria-hidden', 'true');
-  }
+    <div class="rail-foot"><p class="rail-note">Each topic loads a starting scenario. Move any slider to compare outcomes.<br><span>每個課題會載入一個起點；拉動任何滑桿比較結果。</span></p><button class="rail-reset" id="railReset" type="button">Reset to baseline · 重設</button></div>`;
 }
 
 function loadTopic(key) {
@@ -1008,7 +911,6 @@ function render() {
   const methodOpen = document.querySelector('.method-note')?.open;
   const model = getModel();
   const live = renderLiveMetrics(model);
-  const guide = getGuidance(guidanceContext(model));
   document.querySelector('#app').innerHTML = `
     <div class="app-shell ${state.examMode ? 'exam-mode' : ''}">
       <header class="topbar">
@@ -1018,9 +920,9 @@ function render() {
       </header>
       <main id="top" class="workspace">
         <div class="studio-grid">
-          <aside class="topic-rail" aria-label="Guided topics">${renderTopicRail()}</aside>
+          <aside class="topic-rail" aria-label="Economics topics">${renderTopicRail()}</aside>
           <section class="main-stage" aria-labelledby="diagram-heading">
-            <div class="stage-intro"><p class="eyebrow">HKDSE Economics · 經濟科</p><h1>Demand &amp; supply <span class="h1-zh">需求與供應</span></h1><p class="lede">Move the curves, apply a policy, and let Mr. C.Yiu guide the reasoning. 拉動曲線、加入政策，再同 Mr. C.Yiu 一步步拆解。</p></div>
+            <div class="stage-intro"><p class="eyebrow">HKDSE Economics · 經濟科</p><h1>Demand &amp; supply <span class="h1-zh">需求與供應</span></h1><p class="lede">Move the curves, apply a policy, and trace what changes. 拉動曲線、加入政策，一步步拆解。</p></div>
             <div class="stage-toolbar"><h2 id="diagram-heading">Market equilibrium <span class="heading-zh">市場均衡</span></h2><div class="toolbar-actions"><button class="tool-toggle ${state.comparisonMode ? 'on' : ''}" id="comparisonToggle" aria-pressed="${state.comparisonMode}"><span class="check-mark" aria-hidden="true"></span>Compare · 比較</button><button class="tool-toggle ${state.showSurplus ? 'on' : ''}" id="toggleSurplus" aria-pressed="${state.showSurplus}"><span class="check-mark" aria-hidden="true"></span>Surplus areas</button><button class="tool-toggle ${state.showGrid ? 'on' : ''}" id="toggleGrid" aria-label="Toggle chart grid" aria-pressed="${state.showGrid}"><span class="check-mark" aria-hidden="true"></span>Grid</button><button class="tool-toggle ${state.showSidePanel ? 'on' : ''}" id="toggleSidePanel" aria-pressed="${state.showSidePanel}"><span class="check-mark" aria-hidden="true"></span>Side reference</button></div></div>
             ${state.comparisonMode && state.snapshotState ? renderComparisonView(model) : `<div class="chart-frame">${renderChart(model)}</div>`}
             ${state.showSidePanel ? `<div class="side-reference-panel">${renderSidePanel(model)}</div>` : ''}
@@ -1033,17 +935,13 @@ function render() {
             <div class="quick-actions" aria-label="Quick actions"><button class="quick-action-btn" id="imposeTax">+ Impose tax · 加稅</button><button class="quick-action-btn" id="removeTax">− Remove tax · 移除稅</button><button class="quick-action-btn" id="imposeSubsidy">+ Impose subsidy · 加補貼</button><button class="quick-action-btn" id="removeSubsidy">− Remove subsidy · 移除補貼</button><button class="quick-action-btn" id="priceFloor">Set price floor · 價格下限</button><button class="quick-action-btn" id="priceCeiling">Set price ceiling · 價格上限</button><button class="quick-action-btn" id="removePrice">Remove price control · 移除管制</button><button class="quick-action-btn" id="reduceCost">↓ Reduce production cost · 降低成本</button><button class="quick-action-btn" id="increaseDemand">↑ Increase demand · 需求增加</button><button class="quick-action-btn" id="resetToBaseline">↺ Reset to baseline · 重設</button></div>
             <div class="scenario-builder"><h4>Common exam scenarios <span class="label-zh">常見考試情境</span></h4><div class="scenario-options"><button class="quick-action-btn" id="scenarioTaxAndCost">Tax + reduced cost</button><button class="quick-action-btn" id="scenarioSubsidyDemand">Subsidy + demand increase</button><button class="quick-action-btn" id="scenarioFloorSurplus">Price floor (surplus)</button><button class="quick-action-btn" id="scenarioCeilingShortage">Price ceiling (shortage)</button></div></div>
             <details class="method-note" ${methodOpen ? 'open' : ''}><summary>Model &amp; assumptions · 模型與假設</summary><div class="method-content"><section><h3>Reading the diagram</h3><p>The selected demand and supply curves determine the outcome. Other curves stay visible for comparison; they are not added together. Use × beside a curve to remove it. At least one demand and one supply curve are retained.</p><p>D represents willingness to pay (marginal benefit). Original S represents marginal cost, with a zero floor. CS is below D and above the buyer price. PS is above original S and below the seller price; it is not profit after fixed cost.</p><p>P* and Q* refer to the no-policy outcome of the selected curves; P₀ and Q₀ refer to the starting market. A binding price ceiling is below P*; a binding floor is above P*.</p></section><section><h3>HKDSE scope and assumptions</h3><p>HKDSE requires arc elasticity (the average price and quantity method), not point elasticity. The responsiveness control rotates a curve around a common reference point; it is not an arc-elasticity calculation. Slope alone does not measure elasticity, and elasticity varies along a straight-line demand curve.</p><p>TSS = CS + PS + tax revenue − subsidy expenditure. Policy shares use price changes times traded quantity; gains or losses in CS/PS also include changes on units entering or leaving the market. Under a subsidy CS and PS overlap, so their combined coloured footprint is not TSS.</p><p>Assumptions: price-taking competition, a homogeneous good, efficient allocation of traded units, and no externalities. This covers selected demand/supply and efficiency topics, not the whole syllabus.</p><p>Sources: EDB <a href="https://www.edb.gov.hk/attachment/en/curriculum-development/kla/pshe/1.Econ_supplementary_doc_Eng_20151130_clean.pdf" target="_blank" rel="noreferrer">2015 supplementary document (2026/2027 exams)</a>, pp. 15–21; <a href="https://www.edb.gov.hk/attachment/en/curriculum-development/kla/pshe/Econ_supplementary_doc_Eng_with_updates_in_2025.pdf" target="_blank" rel="noreferrer">2025 update (2028 onwards)</a>, pp. 15–21. Independent study tool; not an official EDB/HKEAA product.</p></section></div></details>
-            <footer class="studio-credit"><picture><source srcset="/signature-light.svg" media="(prefers-color-scheme: dark)"><img src="/signature.svg" alt="Casper Ong signature" width="112" height="34"></picture><span>Independent HKDSE Economics study tool · 獨立溫習工具</span></footer>
+            <footer class="studio-credit"><picture><source srcset="/signature-light.svg" media="(prefers-color-scheme: dark)"><img src="/signature.svg" alt="Casper Ong signature" width="112" height="34"></picture></footer>
           </section>
-          <aside class="guide-panel" id="guidePanel" aria-label="Mr. C.Yiu Socratic guide">${renderGuidePanel(guide)}</aside>
         </div>
-        <button class="guide-toggle" id="guideToggle" type="button" aria-controls="guidePanel" aria-expanded="false"><span class="guide-toggle-avatar" aria-hidden="true">CY</span> Mr. C.Yiu · Guide <span class="guide-toggle-zh">引導</span></button>
-        <div class="guide-backdrop" id="guideBackdrop" hidden></div>
       </main>
     </div>`;
   bindEvents();
   refreshDynamic();
-  syncGuideMode();
   initMobileCollapsibles();
   if (!suppressHistory) recordHistory();
   updateHistoryButtons();
@@ -1192,29 +1090,6 @@ function bindEvents() {
   document.querySelector('#scenarioCeilingShortage')?.addEventListener('click', () => { state.priceControl = 'ceiling'; state.priceControlLevel = 55; state.policy = 'none'; state.policyAmount = 0; state.changeView = 'dwl'; state.topic = 'price-control'; state.guidanceStage = 'ask'; render(); });
   document.querySelectorAll('[data-topic]').forEach(button => button.addEventListener('click', () => loadTopic(button.dataset.topic)));
   document.querySelector('#railReset')?.addEventListener('click', resetState);
-  document.querySelector('#guideHintBtn')?.addEventListener('click', () => { state.guidanceStage = 'hint'; refreshGuide(); });
-  document.querySelector('#guideExplainBtn')?.addEventListener('click', () => { state.guidanceStage = 'explain'; refreshGuide(); });
-  document.querySelector('#guideResetBtn')?.addEventListener('click', () => { state.guidanceStage = 'ask'; state.guideAnswer = ''; const answer = document.querySelector('#guideAnswer'); if (answer) answer.value = ''; refreshGuide(); });
-  document.querySelector('#guideAnswer')?.addEventListener('input', event => { state.guideAnswer = event.target.value; });
-  document.querySelector('#guideCheckBtn')?.addEventListener('click', () => {
-    if (!state.guideAnswer.trim()) { state.guidanceStage = 'hint'; document.querySelector('#guideAnswer')?.focus(); refreshGuide(); return; }
-    state.guidanceStage = 'explain';
-    refreshGuide();
-  });
-  document.querySelector('#guideToggle')?.addEventListener('click', () => setGuideOpen(true));
-  document.querySelector('#guideCloseBtn')?.addEventListener('click', () => { setGuideOpen(false); document.querySelector('#guideToggle')?.focus(); });
-  document.querySelector('#guideBackdrop')?.addEventListener('click', () => setGuideOpen(false));
-  const guidePanel = document.querySelector('#guidePanel');
-  guidePanel?.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { setGuideOpen(false); document.querySelector('#guideToggle')?.focus(); return; }
-    if (event.key !== 'Tab' || !guidePanel.classList.contains('open')) return;
-    const focusables = [...guidePanel.querySelectorAll('button, textarea, select, input, [href]')].filter(el => !el.disabled && el.offsetParent !== null);
-    if (!focusables.length) return;
-    const first = focusables[0];
-    const last = focusables[focusables.length - 1];
-    if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-    else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-  });
 }
 
 async function exportDiagram() {
@@ -1241,16 +1116,17 @@ async function exportDiagram() {
   clone.setAttribute('height', String(height));
   const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
   style.textContent = `
+    .market-chart text{font-family:${token('--sans')}}
     .plot-bg{fill:${token('--surface')}}
     .grid-line{stroke:${token('--line')};stroke-width:.8}
-    .axis-line{stroke:${token('--muted')};stroke-width:1}
+    .axis-line{stroke:${token('--ink-soft')};stroke-width:1}
     .axis-tick{fill:${token('--muted')};font-family:${token('--mono')};font-size:12px}
-    .axis-title{fill:${token('--ink')};font-size:13px;font-weight:600}
+    .axis-title{fill:${token('--navy')};font-family:${token('--sans')};font-size:13px;font-weight:600}
     .curve{fill:none;stroke-width:3.5;stroke-linecap:round}
     .curve.demand{stroke:${token('--demand')}}
     .curve.supply{stroke:${token('--supply')}}
     .curve:not(.active){opacity:.22;stroke-width:2.5;stroke-dasharray:9 7}
-    .curve-label{font-size:14px;font-weight:600}
+    .curve-label{font-family:${token('--sans')};font-size:14px;font-weight:600}
     .demand-label{fill:${token('--demand')}}
     .supply-label{fill:${token('--supply')}}
     .cs-area{fill:${token('--demand-wash')}}
@@ -1266,16 +1142,16 @@ async function exportDiagram() {
     .reference-guide{stroke:${token('--muted')};stroke-opacity:.55;stroke-width:.8;stroke-dasharray:2 6}
     .eq-dot{fill:${token('--ink')};stroke:${token('--surface')};stroke-width:2}
     .base-dot{fill:${token('--surface')};stroke:${token('--muted')};stroke-width:1.5}
-    .eq-label,.base-label{fill:${token('--ink')};font-size:13px;font-weight:600}
+    .eq-label,.base-label{fill:${token('--ink')};font-family:${token('--sans')};font-size:13px;font-weight:600}
     .base-label{fill:${token('--muted')}}
-    .price-label{font-size:10.5px;fill:${token('--muted')}}
+    .price-label{font-family:${token('--sans')};font-size:10.5px;fill:${token('--muted')}}
     .buyer-label{fill:${token('--demand')}}
     .seller-label{fill:${token('--supply')}}
     .seller-dot{fill:${token('--supply')};stroke:${token('--surface')};stroke-width:2}
     .policy-line,.policy-cap{stroke:${token('--loss')};stroke-width:1.5}
-    .policy-label{fill:${token('--ink')};font-size:12px;stroke:${token('--surface')};stroke-width:4px;paint-order:stroke}
+    .policy-label{fill:${token('--ink')};font-family:${token('--sans')};font-size:12px;stroke:${token('--surface')};stroke-width:4px;paint-order:stroke}
     .policy-supply-curve{fill:none;stroke:${token('--supply')};stroke-width:2;stroke-dasharray:8 4}
-    .area-label{fill:${token('--ink')};font-size:13px;font-weight:600;stroke:${token('--surface')};stroke-width:3px;paint-order:stroke}
+    .area-label{fill:${token('--ink')};font-family:${token('--sans')};font-size:13px;font-weight:600;stroke:${token('--surface')};stroke-width:3px;paint-order:stroke}
     .symbol-tick{fill:${token('--ink')};font-family:${token('--mono')};font-size:13px}
     .cs-hatch-line{stroke:${token('--demand')};stroke-width:1;opacity:.5}
     .ps-hatch-line{stroke:${token('--supply')};stroke-width:1;opacity:.5}
@@ -1345,7 +1221,7 @@ initTooltips();
 applySharedState();
 resetHistory();
 render();
-window.addEventListener('resize', () => { syncGuideMode(); initMobileCollapsibles(); });
+window.addEventListener('resize', () => { initMobileCollapsibles(); });
 document.addEventListener('keydown', event => {
   if ((event.ctrlKey || event.metaKey) && event.key === 'z' && !event.shiftKey) { event.preventDefault(); undo(); }
   if ((event.ctrlKey || event.metaKey) && (event.key === 'y' || (event.key === 'z' && event.shiftKey))) { event.preventDefault(); redo(); }
