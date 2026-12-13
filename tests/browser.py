@@ -17,6 +17,11 @@ with sync_playwright() as p:
     expect(page.get_by_role('button', name='Exam diagram', exact=True)).to_have_attribute('aria-pressed', 'true')
     assert page.locator('.axis-tick').count() == 0
     assert '$' not in page.locator('main').inner_text()
+    # Redesigned studio shell: topic rail, Socratic guide, signature.
+    assert page.locator('.topic-rail [data-topic]').count() == 8
+    expect(page.locator('#guidePanel')).to_be_visible()
+    expect(page.locator('#guideQuestionZh')).to_contain_text('E₀')
+    assert page.locator('img[alt="Casper Ong signature"]').evaluate('(i) => i.complete && i.naturalWidth > 0')
     page.get_by_role('button', name='Numerical model', exact=True).click()
 
     def metric(label):
@@ -100,6 +105,12 @@ with sync_playwright() as p:
         assert page.locator('.market-chart').bounding_box()['width'] <= width
     page.get_by_role('button', name='Reset market', exact=True).click()
     page.set_viewport_size({'width': 390, 'height': 844})
+    assert page.locator('#guideToggle').is_visible()
+    page.locator('#guideToggle').click()
+    assert page.locator('#guidePanel').evaluate('(el) => el.classList.contains("open")')
+    assert not page.locator('#guidePanel').evaluate('(el) => el.inert')
+    page.locator('#guideCloseBtn').click()
+    assert page.locator('#guidePanel').evaluate('(el) => el.inert')
     page.screenshot(path=str(RESULTS / 'mobile.png'), full_page=True)
     page.emulate_media(color_scheme='dark', reduced_motion='reduce')
     page.set_viewport_size({'width': 1440, 'height': 1000})
@@ -158,6 +169,33 @@ with sync_playwright() as p:
     page.get_by_role('button',name='Remove demand curve D6',exact=True).click()
     expect(page.locator('#dShift')).to_have_value('11')
     expect(page.locator('#policyAmount')).to_have_value('24')
+    # Socratic layer, price controls, comparison mode, undo/redo, signature.
+    page.set_viewport_size({'width': 1440, 'height': 900})
+    page.get_by_role('button', name='Reset market', exact=True).click()
+    page.locator('[data-topic="demand"]').click()
+    expect(page.locator('#guideQuestionZh')).to_contain_text('需求')
+    page.locator('#guideHintBtn').click()
+    expect(page.locator('#guideHint')).to_be_visible()
+    page.locator('#guideExplainBtn').click()
+    expect(page.locator('#guideExplanation')).to_be_visible()
+    page.get_by_role('button', name='Reset market', exact=True).click()
+    page.locator('[data-price-control="ceiling"]').click()
+    assert page.locator('.price-control-line').count() == 1
+    assert page.locator('.control-gap-area').count() == 1
+    expect(page.locator('#guideQuestionZh')).to_contain_text('短缺')
+    page.get_by_role('button', name='Reset market', exact=True).click()
+    page.locator('[data-topic="tax"]').click()
+    assert page.locator('.policy-supply-curve').count() == 1
+    page.locator('#undoBtn').click()
+    assert page.locator('.policy-supply-curve').count() == 0
+    page.locator('#redoBtn').click()
+    assert page.locator('.policy-supply-curve').count() == 1
+    page.locator('#comparisonToggle').click()
+    assert page.locator('.comparison-panel').count() == 2
+    assert page.locator('.comparison-panel .market-chart').count() == 2
+    page.locator('#comparisonToggle').click()
+    assert page.locator('.comparison-panel').count() == 0
+    assert page.locator('img[alt="Casper Ong signature"]').evaluate('(i) => i.complete && i.naturalWidth > 0')
     assert not errors, errors
-    print('PASS: drag, keyboard, reset, curve scenarios, taxes, subsidies, overlays, edge cases, five viewport widths; no runtime errors.')
+    print('PASS: drag, keyboard, reset, curves, taxes, subsidies, areas, price controls, comparison, undo/redo, Socratic guide, mobile sheet, signature, five viewport widths; no runtime errors.')
     browser.close()

@@ -60,7 +60,10 @@ export function welfareRegions(m) {
   const rectangle = (bottom, top) => m.q > 0 && Math.abs(top - bottom) > 1e-8
     ? [[0, bottom], [m.q, bottom], [m.q, top], [0, top]] : [];
   return {
-    cs: m.q > 0 ? [[0, m.da], [m.q, m.buyerPrice], [0, m.buyerPrice]] : [],
+    // Include the demand value at the traded quantity. It coincides with the
+    // buyer price for an equilibrium/tax/subsidy model, but differs under a
+    // binding price ceiling, where the short side (Qs) is traded.
+    cs: m.q > 0 ? [[0, m.da], [m.q, demandAt(m.q)], [m.q, m.buyerPrice], [0, m.buyerPrice]] : [],
     ps: m.q > 0 ? [[0, m.sellerPrice], [m.q, m.sellerPrice], ...supplyPoints(0, m.q).reverse()] : [],
     transfer: rectangle(Math.min(m.buyerPrice, m.sellerPrice), Math.max(m.buyerPrice, m.sellerPrice)),
     buyerIncidence: rectangle(Math.min(m.buyerPrice, m.pBase), Math.max(m.buyerPrice, m.pBase)),
