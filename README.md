@@ -2,7 +2,7 @@
 
 Interactive demand and supply simulator built with Vite, JavaScript, and SVG.
 
-Live app: https://demand-supply-web.vercel.app
+Live app: https://ds.casperong.xyz/
 
 ## Run locally
 
